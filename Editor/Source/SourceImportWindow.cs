@@ -10,11 +10,13 @@ namespace Blueprinter
         private SourceImportSession _session;
         private List<SourceImportItem> _mappings;
         private Vector2 _scroll;
+        private bool _checkReplacementTypes = true;
 
         public static void Open(SourceImportSession session)
         {
             var window = GetWindow<SourceImportWindow>(true, "Import Source ZIP", true);
             window._session = session;
+            window._checkReplacementTypes = true;
             window._mappings = session.Mappings.Where(item => item.Replacement == null).ToList();
             window.minSize = new Vector2(500f, 250f);
             window.Show();
@@ -36,6 +38,8 @@ namespace Blueprinter
                 var message = unmappedCount == 1 ? "1 reference will remain unresolved." : $"{unmappedCount} references will remain unresolved.";
                 EditorGUILayout.LabelField(message);
             }
+
+            _checkReplacementTypes = EditorGUILayout.Toggle("Check replacement types", _checkReplacementTypes);
 
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
             foreach (var mapping in _mappings)
@@ -78,7 +82,7 @@ namespace Blueprinter
                     {
                         Debug.LogWarning("[Blueprinter] Game asset replacement must be inside _donotship");
                     }
-                    else if (!string.IsNullOrEmpty(reference.type) && BlueprinterAssets.GetRuntimeTypeName(selected.GetType()) != reference.type)
+                    else if (_checkReplacementTypes && !string.IsNullOrEmpty(reference.type) && BlueprinterAssets.GetRuntimeTypeName(selected.GetType()) != reference.type)
                     {
                         Debug.LogWarning("[Blueprinter] Wrong replacement type");
                     }
