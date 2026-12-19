@@ -8,14 +8,30 @@ namespace Blueprinter
     [CreateAssetMenu(menuName = "Blueprinter/OpAddWeaponToHardpoint", fileName = "OpAddWeaponToHardpoint")]
     public class OpAddWeaponToHardpoint : OpCore
     {
-        public string weaponJsonKey;
+        [HideInInspector] public string weaponJsonKey;
+        public List<string> weaponJsonKeys = new List<string>();
         public List<AircraftTarget> aircraft = new List<AircraftTarget>();
 
         [Serializable]
         public class AircraftTarget
         {
-            public string aircraftJsonKey;
+            [HideInInspector] public string aircraftJsonKey;
+            public List<string> aircraftJsonKeys = new List<string>();
             public List<int> hardpointIndices = new List<int>();
+        }
+
+        [Serializable]
+        private class PayloadDto
+        {
+            public string weaponJsonKey;
+            public List<AircraftTargetDto> aircraft;
+        }
+
+        [Serializable]
+        private class AircraftTargetDto
+        {
+            public string aircraftJsonKey;
+            public List<int> hardpointIndices;
         }
 
         public override string opId => "OpAddWeaponToHardpoint";
@@ -23,34 +39,66 @@ namespace Blueprinter
 
         public override object BuildPayload()
         {
-            if (!RequireValue(weaponJsonKey, nameof(weaponJsonKey)))
-                return null;
-
             if (aircraft == null || aircraft.Count == 0)
             {
                 Debug.LogError($"[Blueprinter] [{opId}] No aircraft targets");
                 return null;
             }
 
+            var targets = new List<AircraftTargetDto>();
             foreach (var target in aircraft)
             {
-                if (target == null || !RequireValue(target.aircraftJsonKey, nameof(AircraftTarget.aircraftJsonKey)))
+                if (target == null)
                     return null;
 
+                var keys = GetKeys(target.aircraftJsonKeys, target.aircraftJsonKey);
                 if (target.hardpointIndices == null || target.hardpointIndices.Count == 0)
                 {
-                    Debug.LogError($"[Blueprinter] [{opId}] No hardpoints for '{target.aircraftJsonKey}'");
+                    Debug.LogError($"[Blueprinter] [{opId}] No hardpoints for '{string.Join(", ", keys)}'");
                     return null;
                 }
 
                 if (target.hardpointIndices.Exists(index => index < 0))
                 {
-                    Debug.LogError($"[Blueprinter] [{opId}] Invalid hardpoint for '{target.aircraftJsonKey}'");
+                    Debug.LogError($"[Blueprinter] [{opId}] Invalid hardpoint for '{string.Join(", ", keys)}'");
                     return null;
+                }
+
+                foreach (var key in keys)
+                {
+                    if (!RequireValue(key, nameof(AircraftTarget.aircraftJsonKeys)))
+                        return null;
+
+                    targets.Add(new AircraftTargetDto
+                    {
+                        aircraftJsonKey = key,
+                        hardpointIndices = target.hardpointIndices
+                    });
                 }
             }
 
-            return this;
+            var payloads = new List<PayloadDto>();
+            foreach (var key in GetKeys(weaponJsonKeys, weaponJsonKey))
+            {
+                if (!RequireValue(key, nameof(weaponJsonKeys)))
+                    return null;
+
+                payloads.Add(new PayloadDto
+                {
+                    weaponJsonKey = key,
+                    aircraft = targets
+                });
+            }
+
+            return payloads.ToArray();
+        }
+
+        private static IEnumerable<string> GetKeys(List<string> keys, string legacyKey)
+        {
+            if (keys != null && keys.Count > 0)
+                return keys;
+
+            return new[] { legacyKey };
         }
     }
 
@@ -61,34 +109,43 @@ namespace Blueprinter
         {
             serializedObject.Update();
 
-            var weapon = serializedObject.FindProperty("weaponJsonKey");
+            var weapons = serializedObject.FindProperty("weaponJsonKeys");
+            var legacyWeapon = serializedObject.FindProperty("weaponJsonKey");
             var aircraft = serializedObject.FindProperty("aircraft");
             var index = OpReferenceIndex.Load();
 
-            OpReferenceIndex.DrawEntries("Known Weapon", weapon, index?.Weapons, value => value);
-            EditorGUILayout.PropertyField(weapon, new GUIContent("Weapon JSON Key"));
+            MigrateKeys(weapons, legacyWeapon);
+            DrawKeys(weapons, "Weapon", index?.Weapons, value => value);
             EditorGUILayout.Space();
 
             var removeIndex = -1;
             for (var aircraftIndex = 0; aircraftIndex < aircraft.arraySize; aircraftIndex++)
             {
                 var target = aircraft.GetArrayElementAtIndex(aircraftIndex);
-                var aircraftKey = target.FindPropertyRelative("aircraftJsonKey");
+                var aircraftKeys = target.FindPropertyRelative("aircraftJsonKeys");
+                var legacyAircraft = target.FindPropertyRelative("aircraftJsonKey");
                 var hardpointIndices = target.FindPropertyRelative("hardpointIndices");
 
+                MigrateKeys(aircraftKeys, legacyAircraft);
+
                 EditorGUILayout.BeginHorizontal();
-                EditorGUILayout.LabelField($"Aircraft {aircraftIndex + 1}", EditorStyles.boldLabel);
+                target.isExpanded = EditorGUILayout.Foldout(target.isExpanded, $"Aircraft Target {aircraftIndex + 1}", true);
                 if (GUILayout.Button("Remove", GUILayout.Width(70)))
                     removeIndex = aircraftIndex;
                 EditorGUILayout.EndHorizontal();
 
-                OpReferenceIndex.DrawEntries("Known Aircraft", aircraftKey, index?.Aircraft, entry => entry.jsonKey);
-                EditorGUILayout.PropertyField(aircraftKey, new GUIContent("Aircraft JSON Key"));
+                if (!target.isExpanded)
+                    continue;
 
-                var hardpointNames = index?.Aircraft.Find(entry => entry.jsonKey == aircraftKey.stringValue)?.hardpointNames;
+                EditorGUI.indentLevel++;
+                DrawKeys(aircraftKeys, "Aircraft", index?.Aircraft, entry => entry.jsonKey);
+
+                // Shared indices use the first aircraft as the named hardpoint reference.
+                var referenceKey = aircraftKeys.arraySize > 0 ? aircraftKeys.GetArrayElementAtIndex(0).stringValue : string.Empty;
+                var hardpointNames = index?.Aircraft.Find(entry => entry.jsonKey == referenceKey)?.hardpointNames;
                 if (hardpointNames != null && hardpointNames.Count > 0)
                 {
-                    EditorGUILayout.LabelField("Known Hardpoints", EditorStyles.boldLabel);
+                    EditorGUILayout.LabelField($"Known Hardpoints ({referenceKey})", EditorStyles.boldLabel);
                     for (var hardpointIndex = 0; hardpointIndex < hardpointNames.Count; hardpointIndex++)
                     {
                         var selectedIndex = -1;
@@ -121,22 +178,62 @@ namespace Blueprinter
                 }
 
                 EditorGUILayout.PropertyField(hardpointIndices, new GUIContent("Hardpoint Indices"), true);
+                EditorGUI.indentLevel--;
                 EditorGUILayout.Space();
             }
 
             if (removeIndex >= 0)
                 aircraft.DeleteArrayElementAtIndex(removeIndex);
 
-            if (GUILayout.Button("Add Aircraft"))
+            if (GUILayout.Button("Add Aircraft Target"))
             {
                 var targetIndex = aircraft.arraySize;
                 aircraft.arraySize++;
                 var target = aircraft.GetArrayElementAtIndex(targetIndex);
                 target.FindPropertyRelative("aircraftJsonKey").stringValue = string.Empty;
+                target.FindPropertyRelative("aircraftJsonKeys").arraySize = 0;
                 target.FindPropertyRelative("hardpointIndices").arraySize = 0;
+                target.isExpanded = true;
             }
 
             serializedObject.ApplyModifiedProperties();
+        }
+
+        private static void MigrateKeys(SerializedProperty keys, SerializedProperty legacyKey)
+        {
+            // Migrate the old field when this asset is edited; unopened assets still build.
+            if (!string.IsNullOrEmpty(legacyKey.stringValue))
+            {
+                if (keys.arraySize == 0)
+                {
+                    keys.arraySize = 1;
+                    keys.GetArrayElementAtIndex(0).stringValue = legacyKey.stringValue;
+                }
+
+                legacyKey.stringValue = string.Empty;
+            }
+        }
+
+        private static void DrawKeys<T>(SerializedProperty keys, string label, IList<T> entries, Func<T, string> getValue)
+        {
+            if (entries != null && entries.Count > 0)
+            {
+                var options = new string[entries.Count + 1];
+                options[0] = "Select...";
+                for (var i = 0; i < entries.Count; i++)
+                    options[i + 1] = getValue(entries[i]);
+
+                var selected = EditorGUILayout.Popup($"Add Known {label}", 0, options);
+                if (selected > 0)
+                {
+                    var newIndex = keys.arraySize;
+                    keys.arraySize++;
+                    keys.GetArrayElementAtIndex(newIndex).stringValue = options[selected];
+                    keys.isExpanded = true;
+                }
+            }
+
+            EditorGUILayout.PropertyField(keys, new GUIContent($"{label} JSON Keys"), true);
         }
     }
 }

@@ -43,11 +43,19 @@ namespace Blueprinter
                 if (payload == null)
                     return false;
 
-                manifest.Ops.Add(new Op
+                // An op can return multiple payloads to emit multiple manifest entries.
+                var payloads = payload as object[];
+                if (payloads == null)
+                    payloads = new[] { payload };
+
+                foreach (var entry in payloads)
                 {
-                    opId = op.opId,
-                    payloadJson = JsonUtility.ToJson(payload)
-                });
+                    manifest.Ops.Add(new Op
+                    {
+                        opId = op.opId,
+                        payloadJson = JsonUtility.ToJson(entry)
+                    });
+                }
             }
 
             var encyclopediaEntries = BuildEncyclopediaEntries(modAssetPaths);
