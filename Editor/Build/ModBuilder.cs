@@ -44,7 +44,7 @@ namespace Blueprinter
         public static void Build(string modName, string displayName, string version, string outputFolder)
         {
             displayName = string.IsNullOrWhiteSpace(displayName) ? modName : displayName;
-            var modAssetPaths = BlueprinterAssets.GetModAssetPaths(modName);
+            var modAssetPaths = GetBundleAssetPaths(BlueprinterAssets.GetModAssetPaths(modName));
 
             var includedAssetPaths = GetIncludedAssetPaths(modAssetPaths);
             if (includedAssetPaths == null || !PrefabHashWriter.Write(modAssetPaths))
@@ -67,8 +67,8 @@ namespace Blueprinter
             var cacheFolder = Path.Combine("BlueprinterCache", "Assetbundles");
             Directory.CreateDirectory(cacheFolder);
 
-            var gameAssetPaths = BlueprinterAssets.GetGameAssetPaths();
-            var customAssetPaths = BlueprinterAssets.GetCustomAssetPaths();
+            var gameAssetPaths = GetBundleAssetPaths(BlueprinterAssets.GetGameAssetPaths());
+            var customAssetPaths = GetBundleAssetPaths(BlueprinterAssets.GetCustomAssetPaths());
             var bundleName = modName.ToLowerInvariant();
             if (BuildAssetBundles(cacheFolder, bundleName, buildAssetPaths, gameAssetPaths, customAssetPaths))
                 CopyBuiltMod(cacheFolder, bundleName, displayName, version, outputFolder);
@@ -76,7 +76,7 @@ namespace Blueprinter
 
         public static void BuildGameAssets()
         {
-            var gameAssetPaths = BlueprinterAssets.GetGameAssetPaths();
+            var gameAssetPaths = GetBundleAssetPaths(BlueprinterAssets.GetGameAssetPaths());
             if (gameAssetPaths.Length == 0)
             {
                 Debug.LogError("[Blueprinter] No game assets found to build");
@@ -108,6 +108,23 @@ namespace Blueprinter
             }
 
             Debug.Log($"[Blueprinter] Built bundle '{GameAssetBundleName}'");
+        }
+
+        private static string[] GetBundleAssetPaths(string[] assetPaths)
+        {
+            var paths = new List<string>();
+
+            foreach (var path in assetPaths)
+            {
+                var type = AssetDatabase.GetMainAssetTypeAtPath(path);
+
+                if (type == null || type == typeof(DefaultAsset) || type == typeof(MonoScript))
+                    continue;
+
+                paths.Add(path);
+            }
+
+            return paths.ToArray();
         }
 
         private static GameAssetInfo GetOrCreateGameAssetInfo(string path, ManifestBuildContext context)
