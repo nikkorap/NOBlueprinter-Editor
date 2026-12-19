@@ -5,7 +5,7 @@ The full setup process can take 1–3 hours depending on hardware.
 ## 1. Requirements
 - Nuclear Option (https://store.steampowered.com/app/2168680/Nuclear_Option/)
 - Unity Hub (https://unity.com/download) and a Unity account
-- Unity Editor 2022.3.62f2
+- Unity Editor 6000.3.28f1
 - git (https://git-scm.com)
 - AssetRipper (https://github.com/AssetRipper/AssetRipper)
 - Basic Unity Editor knowledge
@@ -33,7 +33,7 @@ AssetRipper file windows can open behind its browser window. Check the taskbar i
 3. Click `Add` > `Add project from disk`.
 4. Select the extracted Blueprinter project folder and open it.
 5. On the top bar select `Blueprinter` > `Project Setup`.
-6. Enter the installed game version under `1. Enter game version`.
+6. Enter the installed game version under `1. Enter game version` (use `0.35.0` for game version 0.35).
 7. Click `2. Import Game Assemblies`
 8. Navigate to the game install folder and select `NuclearOption.exe`.
 9. Click `3. Import Game Assets` 
@@ -95,6 +95,12 @@ A source ZIP contains mod contents and a manifest used to rebuild game asset and
 3. Replace unresolved references if needed.
 4. Click `Import`.
 Blueprinter imports the mod under `Assets/Blueprinter/Mods`.
+
+### Updating an existing project
+Due to the engine upgrade it is recommended to start with a fresh project.
+Export source.zip files from your existing project.
+Setup the new project using the updated template for unity 6.
+Import your mod source.zip files.
 
 ## 9. Other Tools
 ### Validate references

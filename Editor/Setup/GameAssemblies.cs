@@ -268,7 +268,7 @@ namespace Blueprinter
                 $"  \"version\": \"{gameVersion}\",\n" +
                 $"  \"displayName\": \"{GameName} Assemblies\",\n" +
                 "  \"description\": \"Generated locally by Blueprinter from the installed game.\",\n" +
-                "  \"unity\": \"2022.3\"\n" +
+                "  \"unity\": \"6000.3\"\n" +
                 "}\n";
         }
     }
