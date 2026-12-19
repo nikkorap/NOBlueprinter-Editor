@@ -118,7 +118,7 @@ namespace Blueprinter
             {
                 var type = AssetDatabase.GetMainAssetTypeAtPath(path);
 
-                if (type == null || type == typeof(DefaultAsset) || type == typeof(MonoScript))
+                if (type == null || type == typeof(DefaultAsset) || type == typeof(MonoScript) || type == typeof(SceneAsset))
                     continue;
 
                 paths.Add(path);
