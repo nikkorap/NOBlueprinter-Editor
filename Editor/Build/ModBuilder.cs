@@ -494,7 +494,7 @@ namespace Blueprinter
             { "m_Material",   "material" },
             { "m_Materials",  "sharedMaterials" },
             { "m_audioClip",  "clip" },
-            { "m_Resource",   "clip" },
+            { "m_Resource",   "resource" },
             { "m_Avatar",     "avatar" },
             { "m_Controller", "runtimeAnimatorController" },
             { "m_Shader",     "shader" },
