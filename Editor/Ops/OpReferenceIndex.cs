@@ -25,6 +25,7 @@ namespace Blueprinter
         }
 
         public List<AircraftEntry> Aircraft = new List<AircraftEntry>();
+        public List<string> Units = new List<string>();
         public List<string> Weapons = new List<string>();
         public List<HangarUnitEntry> HangarUnits = new List<HangarUnitEntry>();
 
@@ -39,7 +40,8 @@ namespace Blueprinter
             var newWeapons = new List<string>();
             var newHangarUnits = new List<HangarUnitEntry>();
 
-            if (!ScanAssets(newAircraft, newWeapons, newHangarUnits))
+            var newUnits = new List<string>();
+            if (!ScanAssets(newAircraft, newWeapons, newHangarUnits, newUnits))
                 return;
 
             newAircraft.Sort((a, b) => string.CompareOrdinal(a.jsonKey, b.jsonKey));
@@ -55,6 +57,8 @@ namespace Blueprinter
             }
 
             index.Aircraft = newAircraft;
+            newUnits.Sort(StringComparer.Ordinal);
+            index.Units = newUnits;
             index.Weapons = newWeapons;
             index.HangarUnits = newHangarUnits;
             EditorUtility.SetDirty(index);
@@ -62,7 +66,7 @@ namespace Blueprinter
             Debug.Log($"[Blueprinter] Indexed {newAircraft.Count} aircraft {newWeapons.Count} weapons {newHangarUnits.Count} hangar units");
         }
 
-        private static bool ScanAssets(List<AircraftEntry> aircraft, List<string> weapons, List<HangarUnitEntry> hangarUnits)
+        private static bool ScanAssets(List<AircraftEntry> aircraft, List<string> weapons, List<HangarUnitEntry> hangarUnits, List<string> units)
         {
             var roots = new List<string>();
             if (AssetDatabase.IsValidFolder(GameAssetRootFolder))
@@ -78,7 +82,7 @@ namespace Blueprinter
             var unitKeys = new HashSet<string>(StringComparer.Ordinal);
             var weaponKeys = new HashSet<string>(StringComparer.Ordinal);
 
-            foreach (var guid in AssetDatabase.FindAssets("t:AircraftDefinition t:BuildingDefinition t:ShipDefinition t:WeaponMount", roots.ToArray()))
+            foreach (var guid in AssetDatabase.FindAssets("t:UnitDefinition t:AircraftDefinition t:BuildingDefinition t:ShipDefinition t:VehicleDefinition t:MissileDefinition t:SceneryDefinition t:WeaponMount", roots.ToArray()))
             {
                 var path = AssetDatabase.GUIDToAssetPath(guid);
                 if (BlueprinterAssets.IsStaleGameAssetPath(path))
@@ -107,6 +111,7 @@ namespace Blueprinter
                     continue;
                 }
 
+                units.Add(jsonKey);
                 AircraftEntry aircraftEntry = null;
                 if (assetType == "AircraftDefinition")
                 {
